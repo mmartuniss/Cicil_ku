@@ -12,6 +12,9 @@ class _InstallmentApplicationPageState
     extends State<InstallmentApplicationPage> {
   static const double _monthlyInterestRate = 0.015;
   static const int _minItemPrice = 1000000;
+  static const Color _validGreen = Color(0xFF16A34A);
+  static const Color _errorRed = Color(0xFFDC2626);
+
   static final RegExp _nikRegex = RegExp(r'^[0-9]{16}$');
   static final RegExp _whatsappRegex = RegExp(r'^(\+62|0)8[1-9][0-9]{7,10}$');
 
@@ -191,6 +194,19 @@ class _InstallmentApplicationPageState
     return null;
   }
 
+  Widget? _buildStatusIcon(
+    String text,
+    String? Function(String?) validator,
+  ) {
+    if (text.trim().isEmpty) return null;
+    final isValid = validator(text) == null;
+    return Icon(
+      isValid ? Icons.check_circle_rounded : Icons.error_rounded,
+      color: isValid ? _validGreen : _errorRed,
+      size: 20,
+    );
+  }
+
   void _submitApplication() {
     FocusScope.of(context).unfocus();
     final isValid = _formKey.currentState?.validate() ?? false;
@@ -200,42 +216,99 @@ class _InstallmentApplicationPageState
       return;
     }
 
+    final colorScheme = Theme.of(context).colorScheme;
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: colorScheme.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
         ),
-        icon: Icon(
-          Icons.check_circle_rounded,
-          color: Theme.of(context).colorScheme.primary,
-          size: 40,
+        icon: Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: _validGreen.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.check_circle_rounded,
+            color: _validGreen,
+            size: 36,
+          ),
         ),
-        title: const Text('Pengajuan Simulasi Valid'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('NIK: ${_nikController.text.trim()}'),
-            const SizedBox(height: 4),
-            Text('WhatsApp: ${_whatsappController.text.trim()}'),
-            const SizedBox(height: 4),
-            Text('Tenor: $_selectedTenor Bulan'),
-            const SizedBox(height: 4),
-            Text('Pokok Pinjaman: ${_formatRupiah(_principal!)}'),
-            const SizedBox(height: 4),
-            Text('Total Bunga: ${_formatRupiah(_totalInterest!)}'),
-            const Divider(height: 16),
-            Text(
-              'Cicilan per Bulan: ${_formatRupiah(_monthlyInstallment!)}',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+        title: const Text(
+          'Pengajuan Berhasil!',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
+        content: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF4F7F8),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.6),
             ),
-          ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Ringkasan Pengajuan:',
+                style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
+              ),
+              const SizedBox(height: 10),
+              _DialogDetailRow(label: 'NIK', value: _nikController.text.trim()),
+              const SizedBox(height: 6),
+              _DialogDetailRow(
+                label: 'WhatsApp',
+                value: _whatsappController.text.trim(),
+              ),
+              const SizedBox(height: 6),
+              _DialogDetailRow(label: 'Tenor', value: '$_selectedTenor Bulan'),
+              const SizedBox(height: 6),
+              _DialogDetailRow(
+                label: 'Pokok',
+                value: _formatRupiah(_principal!),
+              ),
+              const SizedBox(height: 6),
+              _DialogDetailRow(
+                label: 'Bunga',
+                value: _formatRupiah(_totalInterest!),
+              ),
+              const Divider(height: 16),
+              _DialogDetailRow(
+                label: 'Cicilan',
+                value: '${_formatRupiah(_monthlyInstallment!)}/bln',
+                isHighlighted: true,
+                highlightColor: colorScheme.primary,
+              ),
+            ],
+          ),
         ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Tutup'),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text(
+                'Tutup',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
           ),
         ],
       ),
@@ -247,6 +320,7 @@ class _InstallmentApplicationPageState
     required String labelText,
     required String hintText,
     required IconData icon,
+    Widget? suffixIcon,
     String? prefixText,
   }) {
     return InputDecoration(
@@ -254,8 +328,9 @@ class _InstallmentApplicationPageState
       hintText: hintText,
       prefixText: prefixText,
       prefixIcon: Icon(icon, color: colorScheme.primary),
+      suffixIcon: suffixIcon,
       filled: true,
-      fillColor: colorScheme.surfaceContainerLowest,
+      fillColor: const Color(0xFFF9FBFC),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -271,12 +346,14 @@ class _InstallmentApplicationPageState
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colorScheme.error),
+        borderSide: const BorderSide(color: _errorRed),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colorScheme.error, width: 1.8),
+        borderSide: const BorderSide(color: _errorRed, width: 1.8),
       ),
+      errorStyle: const TextStyle(color: _errorRed, fontSize: 12),
+      errorMaxLines: 2,
     );
   }
 
@@ -288,12 +365,12 @@ class _InstallmentApplicationPageState
       onTap: () => FocusScope.of(context).unfocus(),
       behavior: HitTestBehavior.translucent,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF4F7F8),
+        backgroundColor: const Color(0xFFF2F6F7),
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
           title: const Text(
             'Pengajuan Cicilan Elektronik',
-            style: TextStyle(fontWeight: FontWeight.w600),
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
           ),
           centerTitle: true,
           elevation: 0,
@@ -305,7 +382,7 @@ class _InstallmentApplicationPageState
             child: Divider(
               height: 1,
               thickness: 1,
-              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+              color: colorScheme.outlineVariant.withValues(alpha: 0.45),
             ),
           ),
         ),
@@ -321,19 +398,26 @@ class _InstallmentApplicationPageState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Header Banner
+                      // Header Identitas Cicilku
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
                               colorScheme.primary,
-                              colorScheme.primary.withValues(alpha: 0.85),
+                              const Color(0xFF0F766E),
                             ],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
                           borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: colorScheme.primary.withValues(alpha: 0.22),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
                         child: Row(
                           children: [
@@ -354,25 +438,52 @@ class _InstallmentApplicationPageState
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    'Formulir Simulasi Cicilan',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold,
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          'Formulir Simulasi Cicilan',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium
+                                              ?.copyWith(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                              ),
                                         ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.2),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                        ),
+                                        child: const Text(
+                                          'Cicilku',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 3),
                                   Text(
-                                    'Lengkapi data pemohon dan rincian barang elektronik.',
+                                    'Lengkapi data berikut untuk simulasi cicilan elektronik.',
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodySmall
                                         ?.copyWith(
                                           color: Colors.white
-                                              .withValues(alpha: 0.9),
+                                              .withValues(alpha: 0.92),
                                         ),
                                   ),
                                 ],
@@ -398,6 +509,7 @@ class _InstallmentApplicationPageState
                               autovalidateMode:
                                   AutovalidateMode.onUserInteraction,
                               validator: _validateNik,
+                              onChanged: (_) => setState(() {}),
                               onFieldSubmitted: (_) {
                                 FocusScope.of(context)
                                     .requestFocus(_whatsappFocusNode);
@@ -407,6 +519,10 @@ class _InstallmentApplicationPageState
                                 labelText: 'NIK',
                                 hintText: 'Masukkan 16 digit NIK',
                                 icon: Icons.badge_outlined,
+                                suffixIcon: _buildStatusIcon(
+                                  _nikController.text,
+                                  _validateNik,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 14),
@@ -419,6 +535,7 @@ class _InstallmentApplicationPageState
                               autovalidateMode:
                                   AutovalidateMode.onUserInteraction,
                               validator: _validateWhatsapp,
+                              onChanged: (_) => setState(() {}),
                               onFieldSubmitted: (_) {
                                 FocusScope.of(context)
                                     .requestFocus(_itemPriceFocusNode);
@@ -428,6 +545,10 @@ class _InstallmentApplicationPageState
                                 labelText: 'Nomor WhatsApp',
                                 hintText: 'Contoh: 081234567890',
                                 icon: Icons.phone_android_outlined,
+                                suffixIcon: _buildStatusIcon(
+                                  _whatsappController.text,
+                                  _validateWhatsapp,
+                                ),
                               ),
                             ),
                           ],
@@ -435,7 +556,7 @@ class _InstallmentApplicationPageState
                       ),
                       const SizedBox(height: 16),
 
-                      // Card 2: Rincian Barang & Tenor
+                      // Card 2: Rincian Pembiayaan & Pilihan Tenor
                       _SectionCard(
                         title: 'Rincian Pembiayaan',
                         icon: Icons.devices_other_rounded,
@@ -461,6 +582,10 @@ class _InstallmentApplicationPageState
                                 hintText: 'Minimal 1000000',
                                 prefixText: 'Rp ',
                                 icon: Icons.devices_outlined,
+                                suffixIcon: _buildStatusIcon(
+                                  _itemPriceController.text,
+                                  _validateItemPrice,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 14),
@@ -483,6 +608,10 @@ class _InstallmentApplicationPageState
                                 hintText: 'Minimal 20% dari harga barang',
                                 prefixText: 'Rp ',
                                 icon: Icons.payments_outlined,
+                                suffixIcon: _buildStatusIcon(
+                                  _downPaymentController.text,
+                                  _validateDownPayment,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 18),
@@ -496,15 +625,26 @@ class _InstallmentApplicationPageState
                                       .titleSmall
                                       ?.copyWith(fontWeight: FontWeight.w600),
                                 ),
-                                Text(
-                                  'Bunga 1,5% / bln',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelSmall
-                                      ?.copyWith(
-                                        color: colorScheme.primary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.primaryContainer
+                                        .withValues(alpha: 0.5),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    'Bunga 1,5% / bln',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: colorScheme.primary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -518,19 +658,25 @@ class _InstallmentApplicationPageState
                                   label: Text(
                                     '$tenor Bulan',
                                     style: TextStyle(
+                                      color: isSelected
+                                          ? Colors.white
+                                          : colorScheme.onSurface,
                                       fontWeight: isSelected
                                           ? FontWeight.w600
                                           : FontWeight.w500,
                                     ),
                                   ),
                                   selected: isSelected,
+                                  selectedColor: colorScheme.primary,
+                                  backgroundColor: colorScheme.surface,
+                                  checkmarkColor: Colors.white,
                                   showCheckmark: true,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
                                     vertical: 8,
                                   ),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(24),
                                   ),
                                   side: BorderSide(
                                     color: isSelected
@@ -556,11 +702,14 @@ class _InstallmentApplicationPageState
                         decoration: BoxDecoration(
                           color: colorScheme.surface,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: colorScheme.outlineVariant),
+                          border: Border.all(
+                            color: colorScheme.outlineVariant
+                                .withValues(alpha: 0.7),
+                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.03),
-                              blurRadius: 10,
+                              color: Colors.black.withValues(alpha: 0.04),
+                              blurRadius: 12,
                               offset: const Offset(0, 4),
                             ),
                           ],
@@ -622,12 +771,15 @@ class _InstallmentApplicationPageState
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
-                                  vertical: 12,
+                                  vertical: 14,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: colorScheme.primaryContainer
-                                      .withValues(alpha: 0.35),
+                                  color: const Color(0xFFE6F4F1),
                                   borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: colorScheme.primary
+                                        .withValues(alpha: 0.25),
+                                  ),
                                 ),
                                 child: _SummaryRow(
                                   label: 'Cicilan per Bulan',
@@ -699,8 +851,8 @@ class _SectionCard extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
@@ -710,7 +862,14 @@ class _SectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: colorScheme.primary),
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, size: 17, color: colorScheme.primary),
+              ),
               const SizedBox(width: 8),
               Text(
                 title,
@@ -749,8 +908,9 @@ class _SummaryRow extends StatelessWidget {
         ? textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)
         : textTheme.bodyMedium;
     final valueStyle = isHighlighted
-        ? textTheme.titleMedium?.copyWith(
+        ? textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.bold,
+            fontSize: 18,
             color: highlightColor,
           )
         : textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
@@ -761,6 +921,46 @@ class _SummaryRow extends StatelessWidget {
         Expanded(child: Text(label, style: labelStyle)),
         const SizedBox(width: 12),
         Text(value, style: valueStyle),
+      ],
+    );
+  }
+}
+
+class _DialogDetailRow extends StatelessWidget {
+  const _DialogDetailRow({
+    required this.label,
+    required this.value,
+    this.isHighlighted = false,
+    this.highlightColor,
+  });
+
+  final String label;
+  final String value;
+  final bool isHighlighted;
+  final Color? highlightColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontSize: isHighlighted ? 14 : 13,
+      fontWeight: isHighlighted ? FontWeight.bold : FontWeight.w500,
+      color: isHighlighted ? highlightColor : null,
+    );
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: style),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            style: style.copyWith(
+              fontWeight: isHighlighted ? FontWeight.bold : FontWeight.w600,
+            ),
+            textAlign: TextAlign.end,
+          ),
+        ),
       ],
     );
   }
